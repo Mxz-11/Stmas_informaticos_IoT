@@ -1,0 +1,93 @@
+services:
+  influxdb:
+    image: influxdb:3.12.0-core
+    container_name: influxdb3
+    ports:
+      - "8181:8181"
+    command:
+      - influxdb3
+      - serve
+      - --node-id=pc-iot
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+    volumes:
+      - /srv/docker/InfluxDB3/data:/var/lib/influxdb3/data
+    networks:
+      - InfluxDB
+    restart: unless-stopped
+
+  explorer:
+    image: influxdata/influxdb3-ui:1.11.0
+    container_name: influxdb3-explorer
+    command: ["--mode=admin"]
+    ports:
+      - "8888:8080"
+    volumes:
+      - /srv/docker/InfluxDB3/explorer-data:/db:rw
+    environment:
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY}
+    depends_on:
+      - influxdb
+    networks:
+      - InfluxDB
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - /srv/docker/InfluxDB3/grafana-data:/var/lib/grafana
+    depends_on:
+      - influxdb
+    networks:
+      - InfluxDB
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.santateclas.com
+      GF_SERVER_DOMAIN: grafana.santateclas.com
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: mosquitto
+    ports:
+      - "1883:1883"   # MQTT plano: solo LAN/VPN (no abrir en el router)
+      - "9001:9001"   # WebSockets: destino del proxy host de NPM (wss://mqtt...)
+    volumes:
+      # Configuración versionada en el repo (solo lectura)
+      - /srv/docker/InfluxDB3/Stmas_informaticos_IoT/stack/mosquitto/config:/mosquitto/config:ro
+      # passwd (y en el futuro acl): fuera del repo, propietario 1883
+      - /srv/docker/InfluxDB3/mosquitto/secrets:/mosquitto/secrets
+      - /srv/docker/InfluxDB3/mosquitto/data:/mosquitto/data
+    networks:
+      - InfluxDB
+    restart: unless-stopped
+
+  puente:
+    image: bodega-puente:0.2.0
+    pull_policy: never          # no existe en Docker Hub: solo la local
+    container_name: bodega-puente
+    volumes:
+      - /srv/docker/InfluxDB3/Stmas_informaticos_IoT/mqtt-server:/app:ro
+    environment:
+      INFLUX_URL: http://influxdb:8181
+      INFLUX_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_DB: bodega_iot
+      INFLUX_TABLE: fermentacion
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      MQTT_USER: puente
+      MQTT_PASS: ${MQTT_PASS_PUENTE}
+      MQTT_CLIENT_ID: puente-influx
+    depends_on:
+      - mosquitto
+      - influxdb
+    networks:
+      - InfluxDB
+    restart: unless-stopped
+
+# Mapeo de la red externa creada manualmente
+networks:
+  InfluxDB:
+    external: true

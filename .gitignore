@@ -1,0 +1,14 @@
+# Secretos
+.env
+passwd
+
+# Modelos guardados por la IA
+*.pkl
+*.pkl.tmp
+modelos/
+
+# Python y macOS
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

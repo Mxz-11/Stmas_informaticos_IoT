@@ -1,3 +1,26 @@
+# ===============================================================================
+# Fichero:      docker-compose.yml
+# Descripción:  Servicios de la bodega: InfluxDB 3, Explorer, Grafana, Mosquitto
+#               y el puente MQTT con IA.
+#
+# Autor(es):    Máximo Valenciano Álvarez
+#               Ignacio Sánchez Santatecla
+#               Amadeusz Aparicio Andrzejewki
+#               Laura Díaz Molina
+#
+# Asignatura:   Sistemas informáticos
+# Titulación:   Master en internet de las cosas
+# Curso:        2026/2027
+# Práctica:     Trabajo final
+#
+# Creado:       25/12/2026
+# Modificado:   28/12/2026
+# Versión:      1.0
+#
+# Dependencias: Docker Compose, red externa InfluxDB, imagen bodega-puente
+#               y fichero .env con los secretos
+# Uso:          docker compose -f stack/docker-compose.yml up -d
+# ===============================================================================
 services:
   influxdb:
     image: influxdb:3.12.0-core
@@ -65,11 +88,13 @@ services:
     restart: unless-stopped
 
   puente:
-    image: bodega-puente:0.2.0
+    image: bodega-puente:0.3.0
     pull_policy: never          # no existe en Docker Hub: solo la local
     container_name: bodega-puente
     volumes:
       - /srv/docker/InfluxDB3/Stmas_informaticos_IoT/mqtt-server:/app:ro
+      # Modelos de la IA: fuera del repo, propietario 10001
+      - /srv/docker/InfluxDB3/modelos:/modelos
     environment:
       INFLUX_URL: http://influxdb:8181
       INFLUX_TOKEN: ${INFLUX_TOKEN}
@@ -80,6 +105,16 @@ services:
       MQTT_USER: puente
       MQTT_PASS: ${MQTT_PASS_PUENTE}
       MQTT_CLIENT_ID: puente-influx
+      # IA
+      INFLUX_TABLE_IA: ia
+      MODELOS_DIR: /modelos
+      IA_CONTROL: ${IA_CONTROL:-false}   # "true" = mueve el servo de verdad
+      INTERVALO_S: "10"         # segundos entre lecturas de la ESP32
+      # Supuestos del consumo: cambiar por datos reales
+      VOLUMEN_L: "5000"
+      EER_FRIO: "3"
+      COP_CALOR: "1"
+      PRECIO_KWH: "0.15"        # euros/kWh
     depends_on:
       - mosquitto
       - influxdb
